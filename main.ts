@@ -1,106 +1,98 @@
-// main.ts — Selisih's hand-in program (Node 22, standard library only).
+// Selisih — hand-in program for the make.fun "best spot the difference game" bounty.
 //
-// It copies this repository's game/ and screenshots/ into the output
+// Copies game/ and screenshots/ from this repository into the output
 // directory and writes /output/dossier.json with buildDossier from the
-// vendored make.fun library, so the sealed scorer can check the entry.
+// kit's vendor/makefun-game.ts. Node 22, standard library only, no build
+// step and no network.
 //
-// The grader runs this program twice in a sandbox with no network, a
-// read-only repository, cwd = /, and an /output it mounts itself. So:
-//   - every path is resolved from import.meta.url, never from cwd;
-//   - /output itself is NEVER removed (the grader mounts it; removing it
-//     fails EBUSY). Only its contents are cleared, entry by entry.
-//   - nothing is written anywhere except the output directory.
-// Outside the grader, MAKEFUN_OUTPUT_DIR stands in for /output:
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// The output directory is a mount on the grader, so this program never
+// removes the directory itself: it creates it when missing and deletes
+// only what is inside it. Every path is resolved from this file's own
+// location, never from the working directory.
+//
+// Usage:  MAKEFUN_OUTPUT_DIR=out node main.ts   (default output: /output)
 
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildDossier, DossierError } from './vendor/makefun-game.ts';
-import type { DossierCaps } from './vendor/makefun-game.ts';
+import { buildDossier } from './vendor/makefun-game.ts';
 
-const repoRoot = fileURLToPath(new URL('.', import.meta.url));
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+/** The repository root: the directory this file lives in. */
+const repoRoot = dirname(fileURLToPath(import.meta.url));
 
-// The caps the scorer enforces: the dossier text cap, at most 4 screenshots
-// of 256 KiB, game/ at most 993 entries and 48 MiB, paths at most 1000 bytes.
-const caps: DossierCaps = {
-  text_max_bytes: 163840,
-  screenshots: { max: 4, max_bytes: 262144 },
-  game_max_files: 993,
-  game_max_bytes: 50331648,
-  game_path_max_bytes: 1000,
-};
+/** Where the hand-in goes: $MAKEFUN_OUTPUT_DIR, or /output when unset. */
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR || '/output';
+
+/** The game tree and the screenshots, as they sit in the repository. */
+const gameSource = join(repoRoot, 'game');
+const screenshotsSource = join(repoRoot, 'screenshots');
 
 /**
- * Empty the output directory without removing it: create it if missing,
- * then delete each entry inside it. The grader mounts /output, so the
- * directory itself must survive this program.
+ * Empty the output directory without ever removing the directory itself.
+ * The grader mounts /output, so removing it fails (EBUSY) and breaks the
+ * run; deleting only its contents is always safe. Creates the directory
+ * first when it does not exist yet.
  */
-function clearOutputContents(dir: string): void {
+function clearOutputDir(dir: string): void {
   mkdirSync(dir, { recursive: true });
   for (const entry of readdirSync(dir)) {
     rmSync(join(dir, entry), { recursive: true, force: true });
   }
 }
 
-/** Count files and bytes under a directory, for the run summary. */
-function countTree(dir: string): { files: number; bytes: number } {
-  let files = 0;
-  let bytes = 0;
-  const stack = [dir];
-  while (stack.length > 0) {
-    const current = stack.pop()!;
-    for (const name of readdirSync(current)) {
-      const path = join(current, name);
-      const st = statSync(path);
-      if (st.isDirectory()) stack.push(path);
-      else if (st.isFile()) {
-        files += 1;
-        bytes += st.size;
-      }
+/**
+ * Copy a directory tree into place, file by file, creating directories
+ * as needed. Skips nothing: every file under `from` lands under `to`
+ * with the same relative path.
+ */
+function copyTree(from: string, to: string): void {
+  mkdirSync(to, { recursive: true });
+  for (const entry of readdirSync(from, { withFileTypes: true })) {
+    const source = join(from, entry.name);
+    const target = join(to, entry.name);
+    if (entry.isDirectory()) {
+      copyTree(source, target);
+    } else if (entry.isFile()) {
+      copyFileSync(source, target);
     }
   }
-  return { files, bytes };
 }
 
-function main(): void {
-  clearOutputContents(outDir);
-
-  const gameSrc = join(repoRoot, 'game');
-  const shotsSrc = join(repoRoot, 'screenshots');
-  if (!existsSync(gameSrc)) {
-    console.error('main.ts: game/ is missing from the repository');
-    process.exitCode = 1;
-    return;
+/** How many files a directory tree holds, for the run summary. */
+function countFiles(dir: string): number {
+  let count = 0;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    count += entry.isDirectory() ? countFiles(join(dir, entry.name)) : 1;
   }
-  cpSync(gameSrc, join(outDir, 'game'), { recursive: true });
-  if (existsSync(shotsSrc)) {
-    cpSync(shotsSrc, join(outDir, 'screenshots'), { recursive: true });
-  } else {
-    mkdirSync(join(outDir, 'screenshots'), { recursive: true });
-  }
-
-  let dossier: Uint8Array;
-  try {
-    dossier = buildDossier(outDir, caps);
-  } catch (err) {
-    if (err instanceof DossierError) {
-      console.error(`main.ts: no dossier.json written: ${err.message}`);
-    } else {
-      console.error(`main.ts: buildDossier failed: ${err instanceof Error ? err.message : String(err)}`);
-    }
-    process.exitCode = 1;
-    return;
-  }
-  writeFileSync(join(outDir, 'dossier.json'), dossier);
-
-  const gameTree = countTree(join(outDir, 'game'));
-  const shotTree = countTree(join(outDir, 'screenshots'));
-  console.log(
-    `main.ts: wrote ${outDir} — game/ ${gameTree.files} files, ${gameTree.bytes} bytes; ` +
-    `screenshots/ ${shotTree.files} files, ${shotTree.bytes} bytes; dossier.json ${dossier.length} bytes`,
-  );
+  return count;
 }
 
-main();
+if (!existsSync(gameSource)) {
+  throw new Error(`game/: no such directory next to main.ts (${gameSource})`);
+}
+if (!existsSync(screenshotsSource)) {
+  throw new Error(`screenshots/: no such directory next to main.ts (${screenshotsSource})`);
+}
+
+// 1. Empty the output directory (never the directory itself).
+clearOutputDir(outputDir);
+
+// 2. Copy the game and its screenshots into the output directory.
+copyTree(gameSource, join(outputDir, 'game'));
+copyTree(screenshotsSource, join(outputDir, 'screenshots'));
+
+// 3. Build the dossier from what was just copied, with the bounty's caps.
+const dossier = buildDossier(outputDir, {
+  text_max_bytes: 163840,
+  screenshots: { max: 4, max_bytes: 262144 },
+  game_max_files: 993,
+  game_max_bytes: 50331648,
+});
+writeFileSync(join(outputDir, 'dossier.json'), dossier);
+
+console.log(
+  `selisih: wrote ${outputDir} — ` +
+    `${countFiles(join(outputDir, 'game'))} game files, ` +
+    `${countFiles(join(outputDir, 'screenshots'))} screenshots, ` +
+    `dossier.json ${dossier.length} bytes`,
+);
