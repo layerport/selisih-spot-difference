@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Selisih — Cari Perbedaan</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">&#9678;</span>
+      <div>
+        <h1>Selisih</h1>
+        <p class="tagline">Cari perbedaan di dua gambar yang hampir sama</p>
+      </div>
+    </div>
+    <div class="hud" id="hud" hidden>
+      <div class="hud-item" id="hud-level">Level 1 &middot; Pasar Pagi</div>
+      <div class="hud-item counter" id="hud-found" title="Perbedaan yang sudah ditemukan">Ditemukan 0/7 &middot; Tersisa 7</div>
+      <div class="hud-item" id="hud-score">Skor 0</div>
+      <div class="hud-item" id="hud-combo" hidden>Kombo &times;2</div>
+      <div class="hud-item time" id="hud-time">
+        <span id="hud-clock" aria-label="Sisa waktu">02:30</span>
+        <div class="timebar"><div id="timebar-fill"></div></div>
+      </div>
+    </div>
+  </header>
+
+  <main id="stage">
+    <div id="panels">
+      <figure class="panel" id="panel-left">
+        <figcaption>Gambar A</figcaption>
+        <canvas id="canvas-left" width="640" height="420" tabindex="0"
+          aria-label="Gambar kiri, klik perbedaan yang kamu temukan"></canvas>
+      </figure>
+      <figure class="panel" id="panel-right">
+        <figcaption>Gambar B</figcaption>
+        <canvas id="canvas-right" width="640" height="420" tabindex="0"
+          aria-label="Gambar kanan, klik perbedaan yang kamu temukan"></canvas>
+      </figure>
+    </div>
+
+    <div id="controls">
+      <button id="btn-hint" type="button" title="Sorot satu perbedaan yang belum ditemukan (H)">
+        &#128161; Petunjuk <span id="hint-count">(3)</span>
+      </button>
+      <button id="btn-sound" type="button" title="Suara hidup/mati (M)">&#128266; Suara</button>
+      <button id="btn-restart" type="button" title="Ulangi level ini (R)">&#8635; Ulangi Level</button>
+      <button id="btn-levels" type="button" title="Pilih level">&#9776; Level</button>
+      <p class="keys-hint">Mouse: klik perbedaan &middot; Keyboard: panah gerakkan bidikan, Enter klik, H petunjuk, Tab ganti gambar</p>
+    </div>
+
+    <div id="message" role="status" aria-live="polite"></div>
+
+    <div id="overlay" class="overlay">
+      <div class="card" id="overlay-card"></div>
+    </div>
+  </main>
+
+  <footer>
+    <p>Selisih &mdash; permainan cari perbedaan orisinal. Semua gambar digambar dengan kode, semua suara disintesis di browser. Tanpa jaringan, tanpa unduhan.</p>
+  </footer>
+</div>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>

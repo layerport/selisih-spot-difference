@@ -1,0 +1,144 @@
+/* Selisih — Cari Perbedaan. Warm morning-market palette, chunky readable HUD. */
+:root {
+  --ink: #2e2118;
+  --paper: #fff7e8;
+  --cream: #ffefc9;
+  --amber: #e8a13a;
+  --amber-deep: #c97b1e;
+  --leaf: #4f9d5d;
+  --leaf-deep: #2f7a3e;
+  --rose: #e0655f;
+  --sky: #7fb7d9;
+  --panel-line: #d9b380;
+  --good: #2f7a3e;
+  --bad: #c0392b;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; padding: 0; }
+
+body {
+  background: linear-gradient(180deg, #ffe9b8 0%, #ffd98f 45%, #ffc978 100%);
+  color: var(--ink);
+  font-family: "Trebuchet MS", "Segoe UI", Verdana, sans-serif;
+  min-height: 100vh;
+}
+
+#app { max-width: 1360px; margin: 0 auto; padding: 10px 18px 24px; }
+
+/* ---- header + HUD ---- */
+#topbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  justify-content: space-between; padding: 6px 2px 12px;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-mark { font-size: 42px; line-height: 1; color: var(--amber-deep); }
+.brand h1 { margin: 0; font-size: 34px; letter-spacing: 1px; color: #7a3d0e; }
+.tagline { margin: 0; font-size: 13px; color: #6b4a26; }
+
+.hud {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  background: rgba(255, 255, 255, 0.65);
+  border: 2px solid var(--panel-line); border-radius: 14px; padding: 8px 10px;
+  box-shadow: 0 2px 0 rgba(122, 61, 14, 0.15);
+}
+.hud-item {
+  background: var(--paper); border: 1px solid var(--panel-line); border-radius: 9px;
+  padding: 6px 10px; font-size: 15px; font-weight: 700; white-space: nowrap;
+}
+.hud-item.counter { background: #e7f5e9; border-color: var(--leaf); color: var(--leaf-deep); }
+.hud-item#hud-combo { background: #ffe9a8; border-color: var(--amber); color: #8a5200; }
+.hud-item.time { display: flex; align-items: center; gap: 8px; min-width: 190px; }
+#hud-clock { font-variant-numeric: tabular-nums; font-size: 17px; }
+.timebar { width: 110px; height: 10px; background: #eadfc8; border-radius: 6px; overflow: hidden; }
+#timebar-fill { height: 100%; width: 100%; background: var(--leaf); border-radius: 6px; transition: width 0.2s linear, background 0.3s; }
+.timebar.low #timebar-fill { background: var(--bad); }
+#hud-time.low #hud-clock { color: var(--bad); animation: blink 0.5s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0.45; } }
+
+/* ---- panels ---- */
+#panels {
+  display: flex; gap: 14px; justify-content: center; flex-wrap: wrap;
+}
+.panel { margin: 0; }
+.panel figcaption {
+  text-align: center; font-weight: 800; letter-spacing: 2px; color: #7a3d0e;
+  font-size: 14px; margin-bottom: 6px; text-transform: uppercase;
+}
+.panel canvas {
+  display: block; width: 640px; max-width: calc(50vw - 24px); height: auto;
+  background: var(--paper); border: 4px solid #8a5a2b; border-radius: 12px;
+  box-shadow: 0 6px 18px rgba(90, 50, 10, 0.35); cursor: crosshair; outline: none;
+}
+.panel canvas:focus-visible { border-color: var(--amber-deep); box-shadow: 0 0 0 3px #ffd98f, 0 6px 18px rgba(90, 50, 10, 0.35); }
+.panel canvas.shake { animation: shake 0.25s; }
+@keyframes shake {
+  20% { transform: translateX(-4px); } 40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); } 80% { transform: translateX(3px); }
+}
+
+/* ---- controls + message ---- */
+#controls {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  justify-content: center; margin-top: 14px;
+}
+#controls button {
+  font-family: inherit; font-size: 15px; font-weight: 800; color: #5b3005;
+  background: linear-gradient(180deg, #ffe3a1, #ffcf6e);
+  border: 2px solid var(--amber-deep); border-radius: 999px; padding: 9px 18px;
+  cursor: pointer; box-shadow: 0 3px 0 var(--amber-deep);
+}
+#controls button:hover { filter: brightness(1.05); }
+#controls button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--amber-deep); }
+#controls button:disabled { opacity: 0.45; cursor: default; transform: none; }
+#controls button.muted { background: linear-gradient(180deg, #e8e8e8, #cfcfcf); border-color: #888; box-shadow: 0 3px 0 #888; }
+.keys-hint { width: 100%; text-align: center; margin: 2px 0 0; font-size: 12.5px; color: #6b4a26; }
+
+#message {
+  min-height: 26px; text-align: center; font-weight: 700; font-size: 16px;
+  margin-top: 8px; color: #5b3005;
+}
+#message.good { color: var(--good); }
+#message.bad { color: var(--bad); }
+
+/* ---- overlay cards (start / level complete / win / lose) ---- */
+.overlay {
+  position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+  background: rgba(46, 33, 24, 0.55); z-index: 10; padding: 16px;
+}
+.overlay.show { display: flex; }
+.card {
+  background: var(--paper); border: 3px solid var(--amber-deep); border-radius: 18px;
+  max-width: 620px; width: 100%; padding: 26px 30px; text-align: center;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+}
+.card h2 { margin: 0 0 6px; font-size: 30px; color: #7a3d0e; }
+.card h3 { margin: 14px 0 4px; font-size: 19px; color: #7a3d0e; }
+.card p { margin: 8px 0; font-size: 16px; line-height: 1.5; }
+.card .big-score { font-size: 40px; font-weight: 900; color: var(--leaf-deep); margin: 6px 0; }
+.card .stars { font-size: 34px; letter-spacing: 6px; }
+.card ul { text-align: left; display: inline-block; margin: 6px auto; font-size: 15px; line-height: 1.7; }
+.card .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+.card button {
+  font-family: inherit; font-size: 16px; font-weight: 800; color: #fff;
+  background: var(--leaf-deep); border: 2px solid #1f5c2b; border-radius: 999px;
+  padding: 11px 22px; cursor: pointer; box-shadow: 0 3px 0 #1f5c2b;
+}
+.card button.secondary { background: #fff; color: #5b3005; border-color: var(--amber-deep); box-shadow: 0 3px 0 var(--amber-deep); }
+.card button:hover { filter: brightness(1.08); }
+.card button:active { transform: translateY(2px); box-shadow: none; }
+.level-pick { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 12px 0 4px; }
+.level-pick button {
+  background: linear-gradient(180deg, #ffe3a1, #ffcf6e); color: #5b3005;
+  border-color: var(--amber-deep); box-shadow: 0 3px 0 var(--amber-deep);
+  min-width: 150px;
+}
+.level-pick small { display: block; font-weight: 600; font-size: 12px; opacity: 0.8; }
+
+footer { text-align: center; margin-top: 18px; font-size: 12.5px; color: #6b4a26; }
+
+@media (max-width: 900px) {
+  .panel canvas { max-width: calc(100vw - 40px); }
+  .brand h1 { font-size: 26px; }
+}
